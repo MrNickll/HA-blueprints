@@ -1,0 +1,278 @@
+blueprint:
+  name: Zone suiveuse (maître Ecobee)
+  description: >-
+    Fait suivre un ou plusieurs thermostats au thermostat maître, avec un offset
+    réglable par preset. Interrupteur de découplage obligatoire : quand il est ON
+    (pointe Hydro-Québec), le maître est découplé et aucune consigne n'est envoyée
+    aux suiveurs ; au retour à OFF, resynchronisation immédiate.
+    Optionnel : capteur(s) externe(s) pour piloter un thermostat au capteur
+    interne non fiable (duty cycle), et contact(s) qui coupent le chauffage
+    lorsqu'ouverts (porte de garage).
+  domain: automation
+  input:
+    master:
+      name: Thermostat maître
+      default: climate.ecobee351
+      selector:
+        entity:
+          domain: climate
+    followers:
+      name: Thermostat(s) suiveur(s)
+      selector:
+        entity:
+          domain: climate
+          multiple: true
+    decouple:
+      name: Interrupteur de découplage
+      description: ON = maître découplé des suiveurs (pointe HQ). OFF = couplé.
+      selector:
+        entity:
+          domain: input_boolean
+
+    offsets_section:
+      name: Offsets vs maître
+      icon: mdi:thermometer-lines
+      input:
+        offset_home:
+          name: Offset — Home
+          default: 0
+          selector: &offset_slider
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        offset_sleep:
+          name: Offset — Sleep
+          default: 0
+          selector: *offset_slider
+        offset_away:
+          name: Offset — Away
+          default: 0
+          selector: *offset_slider
+        offset_default:
+          name: Offset — consigne manuelle / preset inconnu
+          description: Appliqué quand le preset ne correspond à aucun des trois (hold, « - »).
+          default: 0
+          selector: *offset_slider
+        fixed_base:
+          name: Base fixe (0 = suit le maître)
+          description: >-
+            Si > 0, la consigne = base fixe + offset du preset au lieu de
+            consigne du maître + offset. Pour le garage.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+
+    sensor_section:
+      name: Capteur externe (duty cycle)
+      icon: mdi:sine-wave
+      collapsed: true
+      input:
+        ext_sensors:
+          name: Capteur(s) de température externe(s)
+          description: >-
+            Vide = le thermostat régule avec son propre capteur. Si renseigné
+            (moyenne si plusieurs), la consigne envoyée bascule entre
+            « cible » (chauffe) et « cible − delta arrêt » (arrêt).
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        hysteresis:
+          name: Hystérésis
+          description: Reprend la chauffe sous cible − hystérésis.
+          default: 1
+          selector:
+            number:
+              min: 0.5
+              max: 3
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        off_delta:
+          name: Delta arrêt
+          description: Consigne envoyée en arrêt = cible − delta.
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 10
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+
+    contact_section:
+      name: Contacts de coupure
+      icon: mdi:garage-open-variant
+      collapsed: true
+      input:
+        contacts:
+          name: Contact(s) / porte(s)
+          description: >-
+            Ouvert (on / open / opening / closing) = suiveurs mis à off, peu
+            importe le découplage. Refermé = remis en heat si le maître n'est pas off.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+
+    advanced_section:
+      name: Noms des presets du maître
+      icon: mdi:form-textbox
+      collapsed: true
+      input:
+        preset_home:
+          name: Preset Home
+          default: Home
+          selector:
+            text: {}
+        preset_sleep:
+          name: Preset Sleep
+          default: Sleep
+          selector:
+            text: {}
+        preset_away:
+          name: Preset Away
+          default: Away
+          selector:
+            text: {}
+
+mode: queued
+max: 5
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input master
+    attribute: preset_mode
+  - trigger: state
+    entity_id: !input master
+    attribute: temperature
+  - trigger: state
+    entity_id: !input master
+    to: ~
+  - trigger: state
+    entity_id: !input followers
+    to: ~
+  - trigger: state
+    entity_id: !input decouple
+    to: "off"
+  - trigger: state
+    entity_id: !input ext_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input contacts
+    to: ~
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: "/15"
+
+variables:
+  master: !input master
+  followers: !input followers
+  decouple: !input decouple
+  offset_home: !input offset_home
+  offset_sleep: !input offset_sleep
+  offset_away: !input offset_away
+  offset_default: !input offset_default
+  fixed_base: !input fixed_base
+  sensors: !input ext_sensors
+  hyst: !input hysteresis
+  off_delta: !input off_delta
+  contacts: !input contacts
+  preset_home: !input preset_home
+  preset_sleep: !input preset_sleep
+  preset_away: !input preset_away
+  coupled: >-
+    {{ is_state(decouple, 'off')
+       and has_value(master) and not is_state(master, 'off')
+       and (fixed_base | float(0) > 0 or state_attr(master, 'temperature') is number) }}
+  preset: "{{ (state_attr(master, 'preset_mode') or '') | lower }}"
+  offset: >-
+    {% if preset == preset_home | lower %}{{ offset_home | float(0) }}
+    {% elif preset == preset_sleep | lower %}{{ offset_sleep | float(0) }}
+    {% elif preset == preset_away | lower %}{{ offset_away | float(0) }}
+    {% else %}{{ offset_default | float(0) }}{% endif %}
+  base: >-
+    {% if fixed_base | float(0) > 0 %}{{ fixed_base | float }}
+    {% else %}{{ state_attr(master, 'temperature') | float(-999) }}{% endif %}
+  target: "{{ ((base | float + offset | float) * 2) | round(0) / 2 }}"
+  ext_temp: >-
+    {% set v = sensors | map('states') | map('float', -999) | select('>', -900) | list %}
+    {{ (v | sum / v | count) | round(2) if v | count > 0 else -999 }}
+  is_open: >-
+    {{ contacts | select('is_state', ['on', 'open', 'opening', 'closing']) | list | count > 0 }}
+
+conditions:
+  - condition: template
+    value_template: "{{ followers | count > 0 }}"
+
+actions:
+  - repeat:
+      for_each: "{{ followers }}"
+      sequence:
+        - variables:
+            f: "{{ repeat.item }}"
+            f_off: "{{ is_state(repeat.item, 'off') }}"
+            cur_sp: "{{ state_attr(repeat.item, 'temperature') | float(-999) }}"
+            f_min: "{{ state_attr(repeat.item, 'min_temp') | float(5) }}"
+            f_max: "{{ state_attr(repeat.item, 'max_temp') | float(30) }}"
+            desired: >-
+              {% set t = target | float %}
+              {% if sensors | count > 0 %}
+                {% set e = ext_temp | float(-999) %}
+                {% if e < -900 or e >= t %}{% set sp = t - off_delta | float %}
+                {% elif e < t - hyst | float %}{% set sp = t %}
+                {% elif cur_sp | float >= t - 0.25 %}{% set sp = t %}
+                {% else %}{% set sp = t - off_delta | float %}{% endif %}
+              {% else %}{% set sp = t %}{% endif %}
+              {% set c = [[sp, f_min | float] | max, f_max | float] | min %}
+              {{ (c * 2) | round(0) / 2 }}
+
+        - alias: Contacts (prioritaires, même découplé)
+          choose:
+            - alias: Contact ouvert → off
+              conditions: "{{ is_open and not f_off }}"
+              sequence:
+                - action: climate.set_hvac_mode
+                  target:
+                    entity_id: "{{ f }}"
+                  data:
+                    hvac_mode: "off"
+            - alias: Contact refermé → heat
+              conditions: >-
+                {{ contacts | count > 0 and not is_open and f_off
+                   and has_value(master) and not is_state(master, 'off') }}
+              sequence:
+                - action: climate.set_hvac_mode
+                  target:
+                    entity_id: "{{ f }}"
+                  data:
+                    hvac_mode: heat
+
+        - alias: Synchronisation consigne (couplé seulement)
+          if:
+            - condition: template
+              value_template: >-
+                {{ coupled and not is_open
+                   and (contacts | count > 0 or not f_off)
+                   and (cur_sp | float - desired | float) | abs > 0.05 }}
+          then:
+            - action: climate.set_temperature
+              target:
+                entity_id: "{{ f }}"
+              data:
+                temperature: "{{ desired | float }}"
