@@ -1,0 +1,1034 @@
+blueprint:
+  name: HVAC central (maître + zones)
+  description: >-
+    Supervision centrale façon GTB : un thermostat maître (Ecobee) et jusqu'à
+    8 zones de thermostats line voltage qui le suivent avec un offset réglable
+    par zone et par preset. Une seule automatisation pour tout le système.
+    Découplage obligatoire : quand l'interrupteur est ON (pointe Hydro-Québec),
+    aucune consigne n'est envoyée aux zones ; au retour à OFF, resynchronisation.
+    Le mode suit le maître (heat / off). Par zone, optionnel : base fixe,
+    capteur(s) externe(s) avec duty cycle, contact(s) qui coupent la zone.
+  domain: automation
+  source_url: https://github.com/MrNickll/HA-blueprints/blob/main/blueprints/automation/hvac_central.yaml
+  input:
+    system_section:
+      name: Système
+      icon: mdi:hvac
+      input:
+        master:
+          name: Thermostat maître
+          default: climate.ecobee351
+          selector:
+            entity:
+              domain: climate
+        decouple:
+          name: Interrupteur de découplage
+          description: ON = maître découplé des zones (pointe HQ). OFF = couplé.
+          selector:
+            entity:
+              domain: input_boolean
+        hysteresis:
+          name: Hystérésis duty cycle
+          description: Zones à capteur externe — reprise de chauffe sous cible − hystérésis.
+          default: 1
+          selector:
+            number:
+              min: 0.5
+              max: 3
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        off_delta:
+          name: Delta arrêt duty cycle
+          description: Zones à capteur externe — consigne envoyée en arrêt = cible − delta.
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 10
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        preset_home:
+          name: Nom du preset Home
+          default: Home
+          selector:
+            text: {}
+        preset_sleep:
+          name: Nom du preset Sleep
+          default: Sleep
+          selector:
+            text: {}
+        preset_away:
+          name: Nom du preset Away
+          default: Away
+          selector:
+            text: {}
+    z1_section:
+      name: Zone 1
+      icon: mdi:numeric-1-box-outline
+      collapsed: false
+      input:
+        z1_name:
+          name: Zone 1 — nom
+          default: Zone 1
+          selector:
+            text: {}
+        z1_followers:
+          name: Zone 1 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z1_home:
+          name: Zone 1 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z1_sleep:
+          name: Zone 1 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z1_away:
+          name: Zone 1 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z1_default:
+          name: Zone 1 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z1_fixed_base:
+          name: Zone 1 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z1_sensors:
+          name: Zone 1 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z1_contacts:
+          name: Zone 1 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+    z2_section:
+      name: Zone 2
+      icon: mdi:numeric-2-box-outline
+      collapsed: true
+      input:
+        z2_name:
+          name: Zone 2 — nom
+          default: Zone 2
+          selector:
+            text: {}
+        z2_followers:
+          name: Zone 2 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z2_home:
+          name: Zone 2 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z2_sleep:
+          name: Zone 2 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z2_away:
+          name: Zone 2 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z2_default:
+          name: Zone 2 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z2_fixed_base:
+          name: Zone 2 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z2_sensors:
+          name: Zone 2 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z2_contacts:
+          name: Zone 2 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+    z3_section:
+      name: Zone 3
+      icon: mdi:numeric-3-box-outline
+      collapsed: true
+      input:
+        z3_name:
+          name: Zone 3 — nom
+          default: Zone 3
+          selector:
+            text: {}
+        z3_followers:
+          name: Zone 3 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z3_home:
+          name: Zone 3 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z3_sleep:
+          name: Zone 3 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z3_away:
+          name: Zone 3 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z3_default:
+          name: Zone 3 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z3_fixed_base:
+          name: Zone 3 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z3_sensors:
+          name: Zone 3 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z3_contacts:
+          name: Zone 3 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+    z4_section:
+      name: Zone 4
+      icon: mdi:numeric-4-box-outline
+      collapsed: true
+      input:
+        z4_name:
+          name: Zone 4 — nom
+          default: Zone 4
+          selector:
+            text: {}
+        z4_followers:
+          name: Zone 4 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z4_home:
+          name: Zone 4 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z4_sleep:
+          name: Zone 4 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z4_away:
+          name: Zone 4 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z4_default:
+          name: Zone 4 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z4_fixed_base:
+          name: Zone 4 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z4_sensors:
+          name: Zone 4 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z4_contacts:
+          name: Zone 4 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+    z5_section:
+      name: Zone 5
+      icon: mdi:numeric-5-box-outline
+      collapsed: true
+      input:
+        z5_name:
+          name: Zone 5 — nom
+          default: Zone 5
+          selector:
+            text: {}
+        z5_followers:
+          name: Zone 5 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z5_home:
+          name: Zone 5 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z5_sleep:
+          name: Zone 5 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z5_away:
+          name: Zone 5 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z5_default:
+          name: Zone 5 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z5_fixed_base:
+          name: Zone 5 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z5_sensors:
+          name: Zone 5 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z5_contacts:
+          name: Zone 5 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+    z6_section:
+      name: Zone 6
+      icon: mdi:numeric-6-box-outline
+      collapsed: true
+      input:
+        z6_name:
+          name: Zone 6 — nom
+          default: Zone 6
+          selector:
+            text: {}
+        z6_followers:
+          name: Zone 6 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z6_home:
+          name: Zone 6 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z6_sleep:
+          name: Zone 6 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z6_away:
+          name: Zone 6 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z6_default:
+          name: Zone 6 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z6_fixed_base:
+          name: Zone 6 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z6_sensors:
+          name: Zone 6 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z6_contacts:
+          name: Zone 6 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+    z7_section:
+      name: Zone 7
+      icon: mdi:numeric-7-box-outline
+      collapsed: true
+      input:
+        z7_name:
+          name: Zone 7 — nom
+          default: Zone 7
+          selector:
+            text: {}
+        z7_followers:
+          name: Zone 7 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z7_home:
+          name: Zone 7 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z7_sleep:
+          name: Zone 7 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z7_away:
+          name: Zone 7 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z7_default:
+          name: Zone 7 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z7_fixed_base:
+          name: Zone 7 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z7_sensors:
+          name: Zone 7 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z7_contacts:
+          name: Zone 7 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+    z8_section:
+      name: Zone 8
+      icon: mdi:numeric-8-box-outline
+      collapsed: true
+      input:
+        z8_name:
+          name: Zone 8 — nom
+          default: Zone 8
+          selector:
+            text: {}
+        z8_followers:
+          name: Zone 8 — thermostat(s)
+          description: Vide = zone inutilisée.
+          default: []
+          selector:
+            entity:
+              domain: climate
+              multiple: true
+        z8_home:
+          name: Zone 8 — offset Home
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z8_sleep:
+          name: Zone 8 — offset Sleep
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z8_away:
+          name: Zone 8 — offset Away
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z8_default:
+          name: Zone 8 — offset manuel / preset inconnu
+          default: 0
+          selector:
+            number:
+              min: -5
+              max: 5
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z8_fixed_base:
+          name: Zone 8 — base fixe (0 = suit le maître)
+          description: Si > 0, consigne = base fixe + offset au lieu de consigne du maître + offset.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 25
+              step: 0.5
+              mode: slider
+              unit_of_measurement: "°C"
+        z8_sensors:
+          name: Zone 8 — capteur(s) externe(s) (duty cycle)
+          description: Vide = le thermostat régule avec son propre capteur.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+              device_class: temperature
+              multiple: true
+        z8_contacts:
+          name: Zone 8 — contact(s) de coupure
+          description: Ouvert = zone à off, même découplée.
+          default: []
+          selector:
+            entity:
+              domain:
+                - binary_sensor
+                - cover
+              multiple: true
+
+mode: queued
+max: 5
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input master
+    attribute: preset_mode
+  - trigger: state
+    entity_id: !input master
+    attribute: temperature
+  - trigger: state
+    entity_id: !input master
+    to: ~
+  - trigger: state
+    entity_id: !input decouple
+    to: "off"
+  - trigger: homeassistant
+    event: start
+  - trigger: time_pattern
+    minutes: "/15"
+  - trigger: state
+    entity_id: !input z1_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z1_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z1_contacts
+    to: ~
+  - trigger: state
+    entity_id: !input z2_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z2_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z2_contacts
+    to: ~
+  - trigger: state
+    entity_id: !input z3_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z3_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z3_contacts
+    to: ~
+  - trigger: state
+    entity_id: !input z4_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z4_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z4_contacts
+    to: ~
+  - trigger: state
+    entity_id: !input z5_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z5_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z5_contacts
+    to: ~
+  - trigger: state
+    entity_id: !input z6_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z6_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z6_contacts
+    to: ~
+  - trigger: state
+    entity_id: !input z7_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z7_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z7_contacts
+    to: ~
+  - trigger: state
+    entity_id: !input z8_followers
+    to: ~
+  - trigger: state
+    entity_id: !input z8_sensors
+    to: ~
+  - trigger: state
+    entity_id: !input z8_contacts
+    to: ~
+
+variables:
+  master: !input master
+  decouple: !input decouple
+  hysteresis: !input hysteresis
+  off_delta: !input off_delta
+  preset_home: !input preset_home
+  preset_sleep: !input preset_sleep
+  preset_away: !input preset_away
+  z1_name: !input z1_name
+  z1_followers: !input z1_followers
+  z1_home: !input z1_home
+  z1_sleep: !input z1_sleep
+  z1_away: !input z1_away
+  z1_default: !input z1_default
+  z1_fixed_base: !input z1_fixed_base
+  z1_sensors: !input z1_sensors
+  z1_contacts: !input z1_contacts
+  z2_name: !input z2_name
+  z2_followers: !input z2_followers
+  z2_home: !input z2_home
+  z2_sleep: !input z2_sleep
+  z2_away: !input z2_away
+  z2_default: !input z2_default
+  z2_fixed_base: !input z2_fixed_base
+  z2_sensors: !input z2_sensors
+  z2_contacts: !input z2_contacts
+  z3_name: !input z3_name
+  z3_followers: !input z3_followers
+  z3_home: !input z3_home
+  z3_sleep: !input z3_sleep
+  z3_away: !input z3_away
+  z3_default: !input z3_default
+  z3_fixed_base: !input z3_fixed_base
+  z3_sensors: !input z3_sensors
+  z3_contacts: !input z3_contacts
+  z4_name: !input z4_name
+  z4_followers: !input z4_followers
+  z4_home: !input z4_home
+  z4_sleep: !input z4_sleep
+  z4_away: !input z4_away
+  z4_default: !input z4_default
+  z4_fixed_base: !input z4_fixed_base
+  z4_sensors: !input z4_sensors
+  z4_contacts: !input z4_contacts
+  z5_name: !input z5_name
+  z5_followers: !input z5_followers
+  z5_home: !input z5_home
+  z5_sleep: !input z5_sleep
+  z5_away: !input z5_away
+  z5_default: !input z5_default
+  z5_fixed_base: !input z5_fixed_base
+  z5_sensors: !input z5_sensors
+  z5_contacts: !input z5_contacts
+  z6_name: !input z6_name
+  z6_followers: !input z6_followers
+  z6_home: !input z6_home
+  z6_sleep: !input z6_sleep
+  z6_away: !input z6_away
+  z6_default: !input z6_default
+  z6_fixed_base: !input z6_fixed_base
+  z6_sensors: !input z6_sensors
+  z6_contacts: !input z6_contacts
+  z7_name: !input z7_name
+  z7_followers: !input z7_followers
+  z7_home: !input z7_home
+  z7_sleep: !input z7_sleep
+  z7_away: !input z7_away
+  z7_default: !input z7_default
+  z7_fixed_base: !input z7_fixed_base
+  z7_sensors: !input z7_sensors
+  z7_contacts: !input z7_contacts
+  z8_name: !input z8_name
+  z8_followers: !input z8_followers
+  z8_home: !input z8_home
+  z8_sleep: !input z8_sleep
+  z8_away: !input z8_away
+  z8_default: !input z8_default
+  z8_fixed_base: !input z8_fixed_base
+  z8_sensors: !input z8_sensors
+  z8_contacts: !input z8_contacts
+  zones: >-
+    {{ [
+      {'name': z1_name, 'f': z1_followers, 'home': z1_home, 'sleep': z1_sleep, 'away': z1_away, 'default': z1_default, 'base': z1_fixed_base, 's': z1_sensors, 'c': z1_contacts},
+      {'name': z2_name, 'f': z2_followers, 'home': z2_home, 'sleep': z2_sleep, 'away': z2_away, 'default': z2_default, 'base': z2_fixed_base, 's': z2_sensors, 'c': z2_contacts},
+      {'name': z3_name, 'f': z3_followers, 'home': z3_home, 'sleep': z3_sleep, 'away': z3_away, 'default': z3_default, 'base': z3_fixed_base, 's': z3_sensors, 'c': z3_contacts},
+      {'name': z4_name, 'f': z4_followers, 'home': z4_home, 'sleep': z4_sleep, 'away': z4_away, 'default': z4_default, 'base': z4_fixed_base, 's': z4_sensors, 'c': z4_contacts},
+      {'name': z5_name, 'f': z5_followers, 'home': z5_home, 'sleep': z5_sleep, 'away': z5_away, 'default': z5_default, 'base': z5_fixed_base, 's': z5_sensors, 'c': z5_contacts},
+      {'name': z6_name, 'f': z6_followers, 'home': z6_home, 'sleep': z6_sleep, 'away': z6_away, 'default': z6_default, 'base': z6_fixed_base, 's': z6_sensors, 'c': z6_contacts},
+      {'name': z7_name, 'f': z7_followers, 'home': z7_home, 'sleep': z7_sleep, 'away': z7_away, 'default': z7_default, 'base': z7_fixed_base, 's': z7_sensors, 'c': z7_contacts},
+      {'name': z8_name, 'f': z8_followers, 'home': z8_home, 'sleep': z8_sleep, 'away': z8_away, 'default': z8_default, 'base': z8_fixed_base, 's': z8_sensors, 'c': z8_contacts}
+    ] | selectattr('f') | list }}
+  preset: "{{ (state_attr(master, 'preset_mode') or '') | lower }}"
+  preset_key: >-
+    {% if preset == preset_home | lower %}home
+    {% elif preset == preset_sleep | lower %}sleep
+    {% elif preset == preset_away | lower %}away
+    {% else %}default{% endif %}
+  master_sp: "{{ state_attr(master, 'temperature') | float(-999) }}"
+  master_mode: "{{ states(master) }}"
+  coupled: "{{ is_state(decouple, 'off') and master_mode not in ['off', 'unavailable', 'unknown'] }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ zones | count > 0 }}"
+
+actions:
+  - repeat:
+      for_each: "{{ zones }}"
+      sequence:
+        - variables:
+            z: "{{ repeat.item }}"
+            z_base: >-
+              {{ z.base | float(0) if z.base | float(0) > 0 else master_sp }}
+            z_valid: "{{ z_base | float > -900 }}"
+            z_target: "{{ ((z_base | float + z[preset_key] | float(0)) * 2) | round(0) / 2 }}"
+            z_ext: >-
+              {% set v = z.s | map('states') | map('float', -999) | select('>', -900) | list %}
+              {{ (v | sum / v | count) | round(2) if v | count > 0 else -999 }}
+            z_open: >-
+              {{ z.c | select('is_state', ['on', 'open', 'opening', 'closing']) | list | count > 0 }}
+            z_mode: >-
+              {% if z_open or master_mode == 'off' %}off
+              {% elif master_mode == 'heat' %}heat
+              {% else %}keep{% endif %}
+        - repeat:
+            for_each: "{{ z.f }}"
+            sequence:
+              - variables:
+                  f: "{{ repeat.item }}"
+                  f_state: "{{ states(repeat.item) }}"
+                  cur_sp: "{{ state_attr(repeat.item, 'temperature') | float(-999) }}"
+                  f_min: "{{ state_attr(repeat.item, 'min_temp') | float(5) }}"
+                  f_max: "{{ state_attr(repeat.item, 'max_temp') | float(30) }}"
+                  desired: >-
+                    {% set t = z_target | float %}
+                    {% if z.s | count > 0 %}
+                      {% set e = z_ext | float(-999) %}
+                      {% if e < -900 or e >= t %}{% set sp = t - off_delta | float %}
+                      {% elif e < t - hysteresis | float %}{% set sp = t %}
+                      {% elif cur_sp | float >= t - 0.25 %}{% set sp = t %}
+                      {% else %}{% set sp = t - off_delta | float %}{% endif %}
+                    {% else %}{% set sp = t %}{% endif %}
+                    {% set c = [[sp, f_min | float] | max, f_max | float] | min %}
+                    {{ (c * 2) | round(0) / 2 }}
+              - alias: Mode suit le maître (contacts prioritaires)
+                if:
+                  - condition: template
+                    value_template: >-
+                      {{ z_mode in ['off', 'heat'] and f_state != z_mode
+                         and f_state not in ['unavailable', 'unknown'] }}
+                then:
+                  - action: climate.set_hvac_mode
+                    target:
+                      entity_id: "{{ f }}"
+                    data:
+                      hvac_mode: "{{ z_mode }}"
+              - alias: Consigne (couplé seulement)
+                if:
+                  - condition: template
+                    value_template: >-
+                      {{ coupled and z_valid and not z_open
+                         and (z_mode == 'heat' or f_state not in ['off', 'unavailable', 'unknown'])
+                         and (cur_sp | float - desired | float) | abs > 0.05 }}
+                then:
+                  - action: climate.set_temperature
+                    target:
+                      entity_id: "{{ f }}"
+                    data:
+                      temperature: "{{ desired | float }}"
