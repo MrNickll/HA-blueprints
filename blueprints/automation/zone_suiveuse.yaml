@@ -9,6 +9,7 @@ blueprint:
     interne non fiable (duty cycle), et contact(s) qui coupent le chauffage
     lorsqu'ouverts (porte de garage).
   domain: automation
+  source_url: https://github.com/MrNickll/HA-blueprints/blob/main/blueprints/automation/zone_suiveuse.yaml
   input:
     master:
       name: Thermostat maître
